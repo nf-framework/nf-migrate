@@ -30,7 +30,9 @@ begin
                               substring(pg_catalog.format_type(t3.atttypid, t3.atttypmod) from '\((.+)\)') datatype_length,
                               pg_catalog.format_type(t3.atttypid, t3.atttypmod) as datatype_full,
                               t3.attnotnull as required,
-                              pg_get_expr(d.adbin, t3.attrelid, true) as default_value,
+                              case when t3.attgenerated = '' and t3.attidentity = ''
+                                   then pg_get_expr(d.adbin, t3.attrelid, true)
+                              end as default_value,
                               ds.description as comment,
                               (select fks.nspname||'.'||fk.relname
                                  from pg_catalog.pg_constraint  fk_cns
@@ -41,7 +43,11 @@ begin
                                   and t3.attnum = any(fk_cns.conkey)
                                  limit 1)
                                as fk_tablename,
-                              t3.attnum as column_id
+                              t3.attnum as column_id,
+                              nullif(t3.attidentity, '') as identity,
+                              case when t3.attgenerated = 's'
+                                   then pg_get_expr(d.adbin, t3.attrelid, true)
+                              end as generated_expr
                          from pg_catalog.pg_attribute   t3
                               left join pg_catalog.pg_attrdef d on d.adrelid = t3.attrelid and d.adnum = t3.attnum
                               left join pg_catalog.pg_description ds on ds.objoid = t3.attrelid and ds.objsubid = t3.attnum
